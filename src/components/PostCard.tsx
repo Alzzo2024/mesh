@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Heart, MessageCircle, ThumbsDown, Send, Trash2, MoreHorizontal, Pencil, X, Pin, Share2, Link2, Repeat2, Bookmark, Languages } from "lucide-react";
+import { Heart, MessageCircle, ThumbsDown, Send, Trash2, MoreHorizontal, Pencil, X, Pin, Share2, Link2, Repeat2, Bookmark, Languages, Image as ImageIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "@/components/Avatar";
@@ -46,6 +46,8 @@ type CommentRow = {
   content: string;
   created_at: string;
   parent_id: string | null;
+  image_path?: string | null;
+
   profile?: FeedProfile;
 };
 
@@ -141,7 +143,12 @@ export function PostCard({
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [text, setText] = useState("");
+  const [commentFile, setCommentFile] = useState<File | null>(null);
+  const [commentPreview, setCommentPreview] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const commentFileRef = useRef<HTMLInputElement>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(post.content);
@@ -201,7 +208,7 @@ export function PostCard({
   async function loadComments() {
     const { data } = await supabase
       .from("comments")
-      .select("id, user_id, content, created_at, parent_id")
+      .select("id, user_id, content, created_at, parent_id, image_path")
       .eq("post_id", post.id)
       .order("created_at", { ascending: true });
     if (!data) return;
@@ -222,16 +229,58 @@ export function PostCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  async function sendComment() {
-    if (!text.trim() || !me) return;
-    const { error } = await supabase
-      .from("comments")
-      .insert({ post_id: post.id, user_id: me, content: text.trim(), parent_id: replyTo });
-    if (error) return toast.error(error.message);
-    setText("");
-    setReplyTo(null);
-    loadComments();
+  function pickCommentFile(file: File | undefined | null) {
+    if (!file || !file.type.startsWith("image/")) return;
+    if (file.size > 10 * 1024 * 1024) return toast.error("Máx. 10 MB");
+    if (commentPreview) URL.revokeObjectURL(commentPreview);
+    setCommentFile(file);
+    setCommentPreview(URL.createObjectURL(file));
   }
+
+  function clearCommentFile() {
+    if (commentPreview) URL.revokeObjectURL(commentPreview);
+    setCommentFile(null);
+    setCommentPreview(null);
+    if (commentFileRef.current) commentFileRef.current.value = "";
+  }
+
+  function onCommentPaste(e: React.ClipboardEvent) {
+    const f = Array.from(e.clipboardData.files).find((x) => x.type.startsWith("image/"));
+    if (f) {
+      e.preventDefault();
+      pickCommentFile(f);
+    }
+  }
+
+  async function sendComment() {
+    if ((!text.trim() && !commentFile) || !me || sending) return;
+    setSending(true);
+    try {
+      let image_path: string | null = null;
+      if (commentFile) {
+        const ext = commentFile.name.split(".").pop() || "png";
+        const path = `${me}/comments/${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("post-media")
+          .upload(path, commentFile, { contentType: commentFile.type });
+        if (upErr) throw new Error(upErr.message);
+        image_path = `post-media/${path}`;
+      }
+      const { error } = await supabase
+        .from("comments")
+        .insert({ post_id: post.id, user_id: me, content: text.trim(), parent_id: replyTo, image_path });
+      if (error) throw new Error(error.message);
+      setText("");
+      setReplyTo(null);
+      clearCommentFile();
+      loadComments();
+    } catch (e: any) {
+      toast.error(e?.message ?? "—");
+    } finally {
+      setSending(false);
+    }
+  }
+
 
   async function deleteComment(id: string) {
     if (!confirm(t("feed.deleteCommentConfirm"))) return;
@@ -657,38 +706,167 @@ export function PostCard({
                   me={me}
                   onReply={(id) => setReplyTo(id)}
                   onDelete={deleteComment}
+                  onOpenImage={setLightbox}
                 />
               ))}
               {replyTo && (
                 <p className="text-xs text-muted-foreground">
                   ↳ {t("feed.reply")}{" "}
+                  <span className="text-foreground">
+                    @{comments.find((c) => c.id === replyTo)?.profile?.fixed_id ?? ""}
+                  </span>{" "}
                   <button onClick={() => setReplyTo(null)} className="underline">
                     {t("common.cancel")}
                   </button>
                 </p>
               )}
+              {commentPreview && (
+                <div className="relative inline-block">
+                  <img src={commentPreview} alt="" className="h-24 rounded-lg object-cover" />
+                  <button
+                    onClick={clearCommentFile}
+                    className="absolute -top-2 -right-2 rounded-full bg-background border border-border p-1"
+                    aria-label="remove"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
               <div className="flex items-center gap-1">
                 <input
                   value={text}
                   onChange={(e) => setText(e.target.value)}
+                  onPaste={onCommentPaste}
                   onKeyDown={(e) => e.key === "Enter" && sendComment()}
                   placeholder={replyTo ? t("feed.replyPlaceholder") : t("feed.commentPlaceholder")}
                   className="flex-1 bg-input border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
+                <input
+                  ref={commentFileRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => pickCommentFile(e.target.files?.[0])}
+                />
+                <button
+                  onClick={() => commentFileRef.current?.click()}
+                  className="p-2 text-muted-foreground hover:text-primary"
+                  aria-label="image"
+                >
+                  <ImageIcon className="h-4 w-4" />
+                </button>
                 <EmojiPicker onPick={(e) => setText((t) => t + e)} />
                 <button
                   onClick={sendComment}
-                  className="rounded-full bg-primary text-[#1a1a1a] p-2"
+                  disabled={sending}
+                  className="rounded-full bg-primary text-[#1a1a1a] p-2 disabled:opacity-50"
                   aria-label="send"
                 >
                   <Send className="h-4 w-4" />
                 </button>
               </div>
+
             </div>
           )}
         </div>
       </div>
     </li>
+  );
+}
+
+function CommentBody({
+  comment,
+  me,
+  size,
+  onReply,
+  onDelete,
+  onOpenImage,
+}: {
+  comment: CommentRow;
+  me: string | null;
+  size: number;
+  onReply: (id: string) => void;
+  onDelete: (id: string) => void;
+  onOpenImage: (url: string) => void;
+}) {
+  const { t, locale } = useI18n();
+  const doTranslate = useServerFn(translateText);
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function toggleTranslate() {
+    if (translated) return setTranslated(null);
+    setBusy(true);
+    try {
+      const target = (locale as string)?.split("-")[0] ?? "en";
+      const r = await doTranslate({ data: { text: comment.content, targetLang: target } });
+      setTranslated(r.text);
+    } catch (e: any) {
+      toast.error(e?.message ?? "—");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openImage() {
+    if (!comment.image_path) return;
+    const url = await resolveSignedUrl(comment.image_path);
+    if (url) onOpenImage(url);
+  }
+
+  return (
+    <div className="flex gap-2">
+      <Avatar url={comment.profile?.avatar_url} name={comment.profile?.nickname} size={size} />
+      <div className="flex-1 min-w-0">
+        <div className="text-xs flex items-center gap-2">
+          <span className="font-medium">{comment.profile?.nickname}</span>
+          <TrustBadge
+            targetUserId={comment.user_id}
+            initialScore={comment.profile?.trust_score ?? 0}
+            interactive={me !== comment.user_id}
+            compact
+          />
+          <span className="text-muted-foreground">@{comment.profile?.fixed_id}</span>
+          {me === comment.user_id && (
+            <button
+              onClick={() => onDelete(comment.id)}
+              className="ml-auto text-muted-foreground hover:text-destructive"
+              aria-label={t("feed.delete")}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        {comment.content && <p className="text-sm break-words">{translated ?? comment.content}</p>}
+        {comment.image_path && (
+          <button onClick={openImage} className="mt-1 block">
+            <SignedImage
+              path={comment.image_path}
+              alt=""
+              className="max-h-40 rounded-lg object-cover border border-border"
+            />
+          </button>
+        )}
+        <div className="flex items-center gap-3 mt-0.5">
+          <button
+            onClick={() => onReply(comment.id)}
+            className="text-xs text-muted-foreground hover:text-primary"
+          >
+            {t("feed.reply")}
+          </button>
+          {comment.content && (
+            <button
+              onClick={toggleTranslate}
+              disabled={busy}
+              className="text-xs text-muted-foreground hover:text-primary inline-flex items-center gap-1 disabled:opacity-50"
+            >
+              <Languages className="h-3 w-3" />
+              {translated ? t("feed.showOriginal") : t("feed.translate")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -698,86 +876,44 @@ function CommentItem({
   me,
   onReply,
   onDelete,
+  onOpenImage,
 }: {
   comment: CommentRow;
   replies: CommentRow[];
   me: string | null;
   onReply: (id: string) => void;
   onDelete: (id: string) => void;
+  onOpenImage: (url: string) => void;
 }) {
-  const { t } = useI18n();
   return (
     <div>
-      <div className="flex gap-2">
-        <Avatar url={comment.profile?.avatar_url} name={comment.profile?.nickname} size={28} />
-        <div className="flex-1">
-          <div className="text-xs flex items-center gap-2">
-            <span className="font-medium">{comment.profile?.nickname}</span>
-            <TrustBadge
-              targetUserId={comment.user_id}
-              initialScore={comment.profile?.trust_score ?? 0}
-              interactive={me !== comment.user_id}
-              compact
-            />
-            <span className="block text-muted-foreground">@{comment.profile?.fixed_id}</span>
-            {me === comment.user_id && (
-              <button
-                onClick={() => onDelete(comment.id)}
-                className="ml-auto text-muted-foreground hover:text-destructive"
-                aria-label={t("feed.delete")}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-          <p className="text-sm">{comment.content}</p>
-          <button
-            onClick={() => onReply(comment.id)}
-            className="text-xs text-muted-foreground hover:text-primary mt-0.5"
-          >
-            {t("feed.reply")}
-          </button>
-        </div>
-      </div>
+      <CommentBody
+        comment={comment}
+        me={me}
+        size={28}
+        onReply={onReply}
+        onDelete={onDelete}
+        onOpenImage={onOpenImage}
+      />
       {replies.length > 0 && (
         <div className="ml-10 mt-2 space-y-2 border-l border-border pl-3">
           {replies.map((r) => (
-            <div key={r.id} className="flex gap-2">
-              <Avatar url={r.profile?.avatar_url} name={r.profile?.nickname} size={24} />
-              <div className="flex-1">
-                <div className="text-xs flex items-center gap-2">
-                  <span className="font-medium">{r.profile?.nickname}</span>
-                  <TrustBadge
-                    targetUserId={r.user_id}
-                    initialScore={r.profile?.trust_score ?? 0}
-                    interactive={me !== r.user_id}
-                    compact
-                  />
-                  <span className="text-muted-foreground">@{r.profile?.fixed_id}</span>
-                  {me === r.user_id && (
-                    <button
-                      onClick={() => onDelete(r.id)}
-                      className="ml-auto text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-                <p className="text-sm">{r.content}</p>
-                <button
-                  onClick={() => onReply(r.id)}
-                  className="text-xs text-muted-foreground hover:text-primary mt-0.5"
-                >
-                  {t("feed.reply")}
-                </button>
-              </div>
-            </div>
+            <CommentBody
+              key={r.id}
+              comment={r}
+              me={me}
+              size={24}
+              onReply={onReply}
+              onDelete={onDelete}
+              onOpenImage={onOpenImage}
+            />
           ))}
         </div>
       )}
     </div>
   );
 }
+
 
 export async function loadFeed(userId: string, postIds?: string[]): Promise<FeedPost[]> {
   let q = supabase
