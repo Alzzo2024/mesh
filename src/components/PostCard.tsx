@@ -201,7 +201,7 @@ export function PostCard({
   async function loadComments() {
     const { data } = await supabase
       .from("comments")
-      .select("id, user_id, content, created_at, parent_id")
+      .select("id, user_id, content, created_at, parent_id, image_path")
       .eq("post_id", post.id)
       .order("created_at", { ascending: true });
     if (!data) return;
@@ -222,16 +222,58 @@ export function PostCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  async function sendComment() {
-    if (!text.trim() || !me) return;
-    const { error } = await supabase
-      .from("comments")
-      .insert({ post_id: post.id, user_id: me, content: text.trim(), parent_id: replyTo });
-    if (error) return toast.error(error.message);
-    setText("");
-    setReplyTo(null);
-    loadComments();
+  function pickCommentFile(file: File | undefined | null) {
+    if (!file || !file.type.startsWith("image/")) return;
+    if (file.size > 10 * 1024 * 1024) return toast.error("Máx. 10 MB");
+    if (commentPreview) URL.revokeObjectURL(commentPreview);
+    setCommentFile(file);
+    setCommentPreview(URL.createObjectURL(file));
   }
+
+  function clearCommentFile() {
+    if (commentPreview) URL.revokeObjectURL(commentPreview);
+    setCommentFile(null);
+    setCommentPreview(null);
+    if (commentFileRef.current) commentFileRef.current.value = "";
+  }
+
+  function onCommentPaste(e: React.ClipboardEvent) {
+    const f = Array.from(e.clipboardData.files).find((x) => x.type.startsWith("image/"));
+    if (f) {
+      e.preventDefault();
+      pickCommentFile(f);
+    }
+  }
+
+  async function sendComment() {
+    if ((!text.trim() && !commentFile) || !me || sending) return;
+    setSending(true);
+    try {
+      let image_path: string | null = null;
+      if (commentFile) {
+        const ext = commentFile.name.split(".").pop() || "png";
+        const path = `${me}/comments/${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("post-media")
+          .upload(path, commentFile, { contentType: commentFile.type });
+        if (upErr) throw new Error(upErr.message);
+        image_path = `post-media/${path}`;
+      }
+      const { error } = await supabase
+        .from("comments")
+        .insert({ post_id: post.id, user_id: me, content: text.trim(), parent_id: replyTo, image_path });
+      if (error) throw new Error(error.message);
+      setText("");
+      setReplyTo(null);
+      clearCommentFile();
+      loadComments();
+    } catch (e: any) {
+      toast.error(e?.message ?? "—");
+    } finally {
+      setSending(false);
+    }
+  }
+
 
   async function deleteComment(id: string) {
     if (!confirm(t("feed.deleteCommentConfirm"))) return;
