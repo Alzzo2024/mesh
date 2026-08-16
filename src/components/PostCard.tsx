@@ -706,33 +706,66 @@ export function PostCard({
                   me={me}
                   onReply={(id) => setReplyTo(id)}
                   onDelete={deleteComment}
+                  onOpenImage={setLightbox}
                 />
               ))}
               {replyTo && (
                 <p className="text-xs text-muted-foreground">
                   ↳ {t("feed.reply")}{" "}
+                  <span className="text-foreground">
+                    @{comments.find((c) => c.id === replyTo)?.profile?.fixed_id ?? ""}
+                  </span>{" "}
                   <button onClick={() => setReplyTo(null)} className="underline">
                     {t("common.cancel")}
                   </button>
                 </p>
               )}
+              {commentPreview && (
+                <div className="relative inline-block">
+                  <img src={commentPreview} alt="" className="h-24 rounded-lg object-cover" />
+                  <button
+                    onClick={clearCommentFile}
+                    className="absolute -top-2 -right-2 rounded-full bg-background border border-border p-1"
+                    aria-label="remove"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
               <div className="flex items-center gap-1">
                 <input
                   value={text}
                   onChange={(e) => setText(e.target.value)}
+                  onPaste={onCommentPaste}
                   onKeyDown={(e) => e.key === "Enter" && sendComment()}
                   placeholder={replyTo ? t("feed.replyPlaceholder") : t("feed.commentPlaceholder")}
                   className="flex-1 bg-input border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
+                <input
+                  ref={commentFileRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => pickCommentFile(e.target.files?.[0])}
+                />
+                <button
+                  onClick={() => commentFileRef.current?.click()}
+                  className="p-2 text-muted-foreground hover:text-primary"
+                  aria-label="image"
+                >
+                  <ImageIcon className="h-4 w-4" />
+                </button>
                 <EmojiPicker onPick={(e) => setText((t) => t + e)} />
                 <button
                   onClick={sendComment}
-                  className="rounded-full bg-primary text-[#1a1a1a] p-2"
+                  disabled={sending}
+                  className="rounded-full bg-primary text-[#1a1a1a] p-2 disabled:opacity-50"
                   aria-label="send"
                 >
                   <Send className="h-4 w-4" />
                 </button>
               </div>
+
             </div>
           )}
         </div>
