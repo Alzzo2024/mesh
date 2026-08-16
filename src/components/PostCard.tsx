@@ -46,6 +46,8 @@ type CommentRow = {
   content: string;
   created_at: string;
   parent_id: string | null;
+  image_path?: string | null;
+
   profile?: FeedProfile;
 };
 
