@@ -141,7 +141,12 @@ export function PostCard({
   const [open, setOpen] = useState(false);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [text, setText] = useState("");
+  const [commentFile, setCommentFile] = useState<File | null>(null);
+  const [commentPreview, setCommentPreview] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const commentFileRef = useRef<HTMLInputElement>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(post.content);
