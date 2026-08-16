@@ -774,92 +774,146 @@ export function PostCard({
   );
 }
 
+function CommentBody({
+  comment,
+  me,
+  size,
+  onReply,
+  onDelete,
+  onOpenImage,
+}: {
+  comment: CommentRow;
+  me: string | null;
+  size: number;
+  onReply: (id: string) => void;
+  onDelete: (id: string) => void;
+  onOpenImage: (url: string) => void;
+}) {
+  const { t, locale } = useI18n();
+  const doTranslate = useServerFn(translateText);
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function toggleTranslate() {
+    if (translated) return setTranslated(null);
+    setBusy(true);
+    try {
+      const target = (locale as string)?.split("-")[0] ?? "en";
+      const r = await doTranslate({ data: { text: comment.content, targetLang: target } });
+      setTranslated(r.text);
+    } catch (e: any) {
+      toast.error(e?.message ?? "—");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openImage() {
+    if (!comment.image_path) return;
+    const url = await resolveSignedUrl(comment.image_path);
+    if (url) onOpenImage(url);
+  }
+
+  return (
+    <div className="flex gap-2">
+      <Avatar url={comment.profile?.avatar_url} name={comment.profile?.nickname} size={size} />
+      <div className="flex-1 min-w-0">
+        <div className="text-xs flex items-center gap-2">
+          <span className="font-medium">{comment.profile?.nickname}</span>
+          <TrustBadge
+            targetUserId={comment.user_id}
+            initialScore={comment.profile?.trust_score ?? 0}
+            interactive={me !== comment.user_id}
+            compact
+          />
+          <span className="text-muted-foreground">@{comment.profile?.fixed_id}</span>
+          {me === comment.user_id && (
+            <button
+              onClick={() => onDelete(comment.id)}
+              className="ml-auto text-muted-foreground hover:text-destructive"
+              aria-label={t("feed.delete")}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        {comment.content && <p className="text-sm break-words">{translated ?? comment.content}</p>}
+        {comment.image_path && (
+          <button onClick={openImage} className="mt-1 block">
+            <SignedImage
+              path={comment.image_path}
+              alt=""
+              className="max-h-40 rounded-lg object-cover border border-border"
+            />
+          </button>
+        )}
+        <div className="flex items-center gap-3 mt-0.5">
+          <button
+            onClick={() => onReply(comment.id)}
+            className="text-xs text-muted-foreground hover:text-primary"
+          >
+            {t("feed.reply")}
+          </button>
+          {comment.content && (
+            <button
+              onClick={toggleTranslate}
+              disabled={busy}
+              className="text-xs text-muted-foreground hover:text-primary inline-flex items-center gap-1 disabled:opacity-50"
+            >
+              <Languages className="h-3 w-3" />
+              {translated ? t("feed.showOriginal") : t("feed.translate")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CommentItem({
   comment,
   replies,
   me,
   onReply,
   onDelete,
+  onOpenImage,
 }: {
   comment: CommentRow;
   replies: CommentRow[];
   me: string | null;
   onReply: (id: string) => void;
   onDelete: (id: string) => void;
+  onOpenImage: (url: string) => void;
 }) {
-  const { t } = useI18n();
   return (
     <div>
-      <div className="flex gap-2">
-        <Avatar url={comment.profile?.avatar_url} name={comment.profile?.nickname} size={28} />
-        <div className="flex-1">
-          <div className="text-xs flex items-center gap-2">
-            <span className="font-medium">{comment.profile?.nickname}</span>
-            <TrustBadge
-              targetUserId={comment.user_id}
-              initialScore={comment.profile?.trust_score ?? 0}
-              interactive={me !== comment.user_id}
-              compact
-            />
-            <span className="block text-muted-foreground">@{comment.profile?.fixed_id}</span>
-            {me === comment.user_id && (
-              <button
-                onClick={() => onDelete(comment.id)}
-                className="ml-auto text-muted-foreground hover:text-destructive"
-                aria-label={t("feed.delete")}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-          <p className="text-sm">{comment.content}</p>
-          <button
-            onClick={() => onReply(comment.id)}
-            className="text-xs text-muted-foreground hover:text-primary mt-0.5"
-          >
-            {t("feed.reply")}
-          </button>
-        </div>
-      </div>
+      <CommentBody
+        comment={comment}
+        me={me}
+        size={28}
+        onReply={onReply}
+        onDelete={onDelete}
+        onOpenImage={onOpenImage}
+      />
       {replies.length > 0 && (
         <div className="ml-10 mt-2 space-y-2 border-l border-border pl-3">
           {replies.map((r) => (
-            <div key={r.id} className="flex gap-2">
-              <Avatar url={r.profile?.avatar_url} name={r.profile?.nickname} size={24} />
-              <div className="flex-1">
-                <div className="text-xs flex items-center gap-2">
-                  <span className="font-medium">{r.profile?.nickname}</span>
-                  <TrustBadge
-                    targetUserId={r.user_id}
-                    initialScore={r.profile?.trust_score ?? 0}
-                    interactive={me !== r.user_id}
-                    compact
-                  />
-                  <span className="text-muted-foreground">@{r.profile?.fixed_id}</span>
-                  {me === r.user_id && (
-                    <button
-                      onClick={() => onDelete(r.id)}
-                      className="ml-auto text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-                <p className="text-sm">{r.content}</p>
-                <button
-                  onClick={() => onReply(r.id)}
-                  className="text-xs text-muted-foreground hover:text-primary mt-0.5"
-                >
-                  {t("feed.reply")}
-                </button>
-              </div>
-            </div>
+            <CommentBody
+              key={r.id}
+              comment={r}
+              me={me}
+              size={24}
+              onReply={onReply}
+              onDelete={onDelete}
+              onOpenImage={onOpenImage}
+            />
           ))}
         </div>
       )}
     </div>
   );
 }
+
 
 export async function loadFeed(userId: string, postIds?: string[]): Promise<FeedPost[]> {
   let q = supabase
