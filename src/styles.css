@@ -122,6 +122,12 @@
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-x: none;
   }
+  a, button, [role="button"], input[type="button"], input[type="submit"], label[for], select, summary {
+    cursor: pointer;
+  }
+  button:disabled, input:disabled, select:disabled {
+    cursor: not-allowed;
+  }
   .font-mesh { font-family: "Sarina", cursive; font-weight: 400; }
   .emoji-font {
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji",
