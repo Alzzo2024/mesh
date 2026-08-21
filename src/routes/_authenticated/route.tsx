@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthedLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   // Only show the SideBlocks aside on feed & search (desktop); other pages get the space back.
-  const showAside = path === "/feed" || path.startsWith("/feed/") || path === "/search" || path.startsWith("/search/");
+  const showAside = path === "/feed" || path.startsWith("/feed/") || path === "/search" || path.startsWith("/search/") || path === "/profile" || /^\/u\/[^/]+$/.test(path);
 
   return (
     <div className="min-h-screen">
