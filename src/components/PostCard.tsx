@@ -138,7 +138,8 @@ export function PostCard({
       if (!r.text) throw new Error(r.error ?? "TRANSLATE_FAILED");
       setTranslated(r.text);
     } catch (e: any) {
-      toast.error(e?.message ?? "—");
+      const code = e instanceof Error ? e.message : "TRANSLATE_FAILED";
+      toast.error(code === "TRANSLATE_RATE_LIMIT" ? t("feed.translateRateLimit") : code === "TRANSLATE_NO_CREDITS" ? t("feed.translateCredits") : t("feed.translateUnavailable"));
     } finally {
       setTranslating(false);
     }
@@ -278,7 +279,8 @@ export function PostCard({
       clearCommentFile();
       loadComments();
     } catch (e: any) {
-      toast.error(e?.message ?? "—");
+      const code = e instanceof Error ? e.message : "TRANSLATE_FAILED";
+      toast.error(code === "TRANSLATE_RATE_LIMIT" ? t("feed.translateRateLimit") : code === "TRANSLATE_NO_CREDITS" ? t("feed.translateCredits") : t("feed.translateUnavailable"));
     } finally {
       setSending(false);
     }

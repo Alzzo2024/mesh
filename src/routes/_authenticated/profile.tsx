@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Bookmark, Settings, LinkIcon, X } from "lucide-react";
+import { Bookmark, Settings, LinkIcon, X, Images, Play } from "lucide-react";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { resolveSignedUrl, SignedImage } from "@/components/SignedImage";
 import { supabase } from "@/integrations/supabase/client";
@@ -130,7 +130,7 @@ function ProfilePage() {
   if (!loaded) return <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p>;
   if (!profile) return <p className="p-8 text-center text-muted-foreground">{t("error.generic")}</p>;
 
-  const galleryImages = posts.filter((p) => p.image_path && !p.repostedBy);
+  const galleryImages = posts.filter((p) => (p.media.length > 0 || p.image_path) && !p.repostedBy);
 
   return (
     <div>
@@ -217,13 +217,18 @@ function ProfilePage() {
             <button
               key={p.id}
               onClick={async () => {
-                if (!p.image_path) return;
-                const url = await resolveSignedUrl(p.image_path);
+                const first = p.media[0];
+                if (first?.kind === "video") return;
+                const path = first?.path ?? p.image_path;
+                if (!path) return;
+                const url = await resolveSignedUrl(path);
                 if (url) setLightbox(url);
               }}
               className="relative aspect-square overflow-hidden bg-secondary"
             >
-              <SignedImage path={p.image_path!} className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform" />
+              <SignedImage path={p.media[0]?.path ?? p.image_path} className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform" />
+              {p.media[0]?.kind === "video" && <Play className="absolute left-2 top-2 h-5 w-5 fill-current drop-shadow" />}
+              {p.media.length > 1 && <Images className="absolute right-2 top-2 h-5 w-5 drop-shadow" />}
             </button>
           ))}
         </div>

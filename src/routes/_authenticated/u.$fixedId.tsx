@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, MessageCircle, LinkIcon } from "lucide-react";
+import { ArrowLeft, MessageCircle, LinkIcon, Images, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar } from "@/components/Avatar";
 import { SignedImage, resolveSignedUrl } from "@/components/SignedImage";
@@ -111,7 +111,7 @@ function UserProfilePage() {
   if (path !== `/u/${fixedId}`) return <Outlet />;
   if (!profile) return <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p>;
 
-  const galleryImages = posts.filter((p) => p.image_path && !p.repostedBy);
+  const galleryImages = posts.filter((p) => (p.media.length > 0 || p.image_path) && !p.repostedBy);
 
   return (
     <div>
@@ -201,13 +201,18 @@ function UserProfilePage() {
             <button
               key={p.id}
               onClick={async () => {
-                if (!p.image_path) return;
-                const url = await resolveSignedUrl(p.image_path);
+                const first = p.media[0];
+                if (first?.kind === "video") return;
+                const path = first?.path ?? p.image_path;
+                if (!path) return;
+                const url = await resolveSignedUrl(path);
                 if (url) setLightbox(url);
               }}
               className="relative aspect-square overflow-hidden bg-secondary"
             >
-              <SignedImage path={p.image_path!} className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform" />
+              <SignedImage path={p.media[0]?.path ?? p.image_path} className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform" />
+              {p.media[0]?.kind === "video" && <Play className="absolute left-2 top-2 h-5 w-5 fill-current drop-shadow" />}
+              {p.media.length > 1 && <Images className="absolute right-2 top-2 h-5 w-5 drop-shadow" />}
             </button>
           ))}
         </div>
