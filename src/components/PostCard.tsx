@@ -9,6 +9,7 @@ import { SignedImage, resolveSignedUrl } from "@/components/SignedImage";
 import { extractHashtags } from "@/lib/hashtags";
 import { TrustBadge } from "@/components/TrustBadge";
 import { ImageLightbox } from "@/components/ImageLightbox";
+import { PostMedia, type PostMediaItem } from "@/components/PostMedia";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { translateText } from "@/lib/ai.functions";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ export type FeedPost = {
   commentCount: number;
   repostCount: number;
   myRepost: boolean;
+  media: PostMediaItem[];
   /** When this post is shown because someone else reposted it */
   repostedBy?: { fixed_id: string; nickname: string } | null;
 };
@@ -133,6 +135,7 @@ export function PostCard({
     try {
       const target = (locale as string)?.split("-")[0] ?? "en";
       const r = await doTranslate({ data: { text: post.content, targetLang: target } });
+      if (!r.text) throw new Error(r.error ?? "TRANSLATE_FAILED");
       setTranslated(r.text);
     } catch (e: any) {
       toast.error(e?.message ?? "—");
@@ -595,14 +598,16 @@ export function PostCard({
               {translating ? "…" : translated ? t("feed.showOriginal") : t("feed.translate")}
             </button>
           </div>
-          {post.image_path && (
+          {post.media.length > 0 ? (
+            <PostMedia media={post.media} />
+          ) : post.image_path ? (
             <button type="button" onClick={openLightbox} className="mt-3 block w-full">
               <SignedImage
                 path={post.image_path}
                 className="rounded-xl max-h-96 w-full object-cover border border-border cursor-zoom-in"
               />
             </button>
-          )}
+          ) : null}
           {lightbox && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}
 
           <div className="flex items-center gap-5 mt-3 text-sm text-muted-foreground">
@@ -800,6 +805,7 @@ function CommentBody({
     try {
       const target = (locale as string)?.split("-")[0] ?? "en";
       const r = await doTranslate({ data: { text: comment.content, targetLang: target } });
+      if (!r.text) throw new Error(r.error ?? "TRANSLATE_FAILED");
       setTranslated(r.text);
     } catch (e: any) {
       toast.error(e?.message ?? "—");
@@ -937,11 +943,12 @@ export async function hydratePosts(
 ): Promise<FeedPost[]> {
   const userIds = [...new Set(posts.map((p) => p.user_id))];
   const postIds = posts.map((p) => p.id);
-  const [profilesRes, reactionsRes, commentsRes, repostsRes, trustScores] = await Promise.all([
+  const [profilesRes, reactionsRes, commentsRes, repostsRes, mediaRes, trustScores] = await Promise.all([
     supabase.from("profiles").select("id, fixed_id, nickname, avatar_url").in("id", userIds),
     supabase.from("post_reactions").select("post_id, user_id, reaction").in("post_id", postIds),
     supabase.from("comments").select("post_id").in("post_id", postIds),
     supabase.from("post_reposts").select("post_id, user_id").in("post_id", postIds),
+    supabase.from("post_media").select("id, post_id, position, path, kind, width, height, duration_ms").in("post_id", postIds).order("position"),
     fetchTrustScores(userIds),
   ]);
   const profileMap = new Map(
@@ -950,6 +957,7 @@ export async function hydratePosts(
   const reactions = reactionsRes.data ?? [];
   const comments = commentsRes.data ?? [];
   const reposts = repostsRes.data ?? [];
+  const allMedia = mediaRes.data ?? [];
   return posts.map((p) => {
     const r = reactions.filter((x) => x.post_id === p.id);
     const rp = reposts.filter((x) => x.post_id === p.id);
@@ -962,6 +970,7 @@ export async function hydratePosts(
       commentCount: comments.filter((c) => c.post_id === p.id).length,
       repostCount: rp.length,
       myRepost: rp.some((x) => x.user_id === userId),
+      media: allMedia.filter((item) => item.post_id === p.id).map(({ post_id: _postId, ...item }) => item as PostMediaItem),
     };
   });
 }
