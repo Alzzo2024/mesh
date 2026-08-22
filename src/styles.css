@@ -4,7 +4,9 @@
 
 @custom-variant dark (&:is(.dark, .dark *));
 
-#lovable-badge { display: none !important; }
+#lovable-badge {
+  display: none !important;
+}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -39,8 +41,8 @@
 :root {
   --radius: 0.75rem;
 
-  --background: oklch(0.97 0 0);          /* #f3f3f3 */
-  --foreground: oklch(0.20 0 0);
+  --background: oklch(0.97 0 0); /* #f3f3f3 */
+  --foreground: oklch(0.2 0 0);
   --surface: oklch(1 0 0);
   --surface-elevated: oklch(0.99 0 0);
 
@@ -63,7 +65,7 @@
 
   --trust: oklch(0.75 0.16 88);
 
-  --destructive: oklch(0.60 0.22 25);
+  --destructive: oklch(0.6 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
 
   --border: oklch(0.88 0 0);
@@ -83,7 +85,7 @@
   --popover: var(--surface-elevated);
   --popover-foreground: var(--foreground);
 
-  --primary: oklch(0.88 0.20 165);
+  --primary: oklch(0.88 0.2 165);
   --primary-foreground: oklch(0.18 0 0);
 
   --secondary: oklch(0.28 0 0);
@@ -92,7 +94,7 @@
   --muted: oklch(0.26 0 0);
   --muted-foreground: oklch(0.68 0 0);
 
-  --accent: oklch(0.88 0.20 165);
+  --accent: oklch(0.88 0.2 165);
   --accent-foreground: oklch(0.18 0 0);
 
   --trust: oklch(0.86 0.17 88);
@@ -100,9 +102,9 @@
   --destructive: oklch(0.62 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
 
-  --border: oklch(0.30 0 0);
+  --border: oklch(0.3 0 0);
   --input: oklch(0.28 0 0);
-  --ring: oklch(0.88 0.20 165);
+  --ring: oklch(0.88 0.2 165);
 }
 
 @theme inline {
@@ -110,31 +112,80 @@
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
-  html, body, #root { height: 100%; }
-  html, body { overflow-x: hidden; max-width: 100vw; }
+  * {
+    border-color: var(--color-border);
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif,
-      "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla";
+    font-family:
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      Roboto,
+      sans-serif,
+      "Apple Color Emoji",
+      "Segoe UI Emoji",
+      "Noto Color Emoji",
+      "Twemoji Mozilla";
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-x: none;
   }
-  a, button, [role="button"], input[type="button"], input[type="submit"], label[for], select, summary {
+  a,
+  button,
+  [role="button"],
+  input[type="button"],
+  input[type="submit"],
+  label[for],
+  select,
+  summary {
     cursor: pointer;
   }
-  button:disabled, input:disabled, select:disabled {
+  button:disabled,
+  input:disabled,
+  select:disabled {
     cursor: not-allowed;
   }
-  .font-mesh { font-family: "Sarina", cursive; font-weight: 400; }
+  .font-mesh {
+    font-family: "Sarina", cursive;
+    font-weight: 400;
+  }
   .emoji-font {
-    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji",
-      "Twemoji Mozilla", "EmojiOne Color", "Android Emoji", sans-serif;
+    font-family:
+      "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla",
+      "EmojiOne Color", "Android Emoji", sans-serif;
   }
   .seven-point-star {
-    clip-path: polygon(50% 0%, 59% 31%, 88% 13%, 70% 42%, 100% 50%, 70% 58%, 88% 87%, 59% 69%, 50% 100%, 41% 69%, 12% 87%, 30% 58%, 0% 50%, 30% 42%, 12% 13%, 41% 31%);
+    clip-path: polygon(
+      50% 0%,
+      59% 31%,
+      88% 13%,
+      70% 42%,
+      100% 50%,
+      70% 58%,
+      88% 87%,
+      59% 69%,
+      50% 100%,
+      41% 69%,
+      12% 87%,
+      30% 58%,
+      0% 50%,
+      30% 42%,
+      12% 13%,
+      41% 31%
+    );
     display: inline-block;
   }
 }

@@ -1,7 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Heart, MessageCircle, ThumbsDown, Send, Trash2, MoreHorizontal, Pencil, X, Pin, Share2, Link2, Repeat2, Bookmark, Languages, Image as ImageIcon } from "lucide-react";
+import {
+  Heart,
+  MessageCircle,
+  ThumbsDown,
+  Send,
+  Trash2,
+  MoreHorizontal,
+  Pencil,
+  X,
+  Pin,
+  Share2,
+  Link2,
+  Repeat2,
+  Bookmark,
+  Languages,
+  Image as ImageIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { Avatar } from "@/components/Avatar";
@@ -9,6 +25,7 @@ import { SignedImage, resolveSignedUrl } from "@/components/SignedImage";
 import { extractHashtags } from "@/lib/hashtags";
 import { TrustBadge } from "@/components/TrustBadge";
 import { ImageLightbox } from "@/components/ImageLightbox";
+import { PostMedia, type PostMediaItem } from "@/components/PostMedia";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { translateText } from "@/lib/ai.functions";
 import { toast } from "sonner";
@@ -36,6 +53,7 @@ export type FeedPost = {
   commentCount: number;
   repostCount: number;
   myRepost: boolean;
+  media: PostMediaItem[];
   /** When this post is shown because someone else reposted it */
   repostedBy?: { fixed_id: string; nickname: string } | null;
 };
@@ -54,7 +72,8 @@ type CommentRow = {
 const CONTENT_TOKEN_RE = /(^|[^@\w])@([A-Za-z0-9]{1,10})\b|#([\p{L}0-9_]{1,40})/gu;
 
 function ContentText({ text }: { text: string }) {
-  const parts: Array<string | { type: "mention"; id: string } | { type: "hashtag"; tag: string }> = [];
+  const parts: Array<string | { type: "mention"; id: string } | { type: "hashtag"; tag: string }> =
+    [];
   let last = 0;
   for (const match of text.matchAll(CONTENT_TOKEN_RE)) {
     if (match[2]) {
@@ -104,7 +123,10 @@ function ContentText({ text }: { text: string }) {
 
 async function fetchTrustScores(userIds: string[]) {
   if (userIds.length === 0) return new Map<string, number>();
-  const { data } = await supabase.from("trust_votes").select("target_user_id").in("target_user_id", userIds);
+  const { data } = await supabase
+    .from("trust_votes")
+    .select("target_user_id")
+    .in("target_user_id", userIds);
   const scores = new Map<string, number>();
   for (const row of data ?? []) {
     scores.set(row.target_user_id, (scores.get(row.target_user_id) ?? 0) + 1);
@@ -128,14 +150,25 @@ export function PostCard({
   const [translated, setTranslated] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
   async function onTranslate() {
-    if (translated) { setTranslated(null); return; }
+    if (translated) {
+      setTranslated(null);
+      return;
+    }
     setTranslating(true);
     try {
       const target = (locale as string)?.split("-")[0] ?? "en";
       const r = await doTranslate({ data: { text: post.content, targetLang: target } });
+      if (!r.text) throw new Error(r.error ?? "TRANSLATE_FAILED");
       setTranslated(r.text);
     } catch (e: any) {
-      toast.error(e?.message ?? "—");
+      const code = e instanceof Error ? e.message : "TRANSLATE_FAILED";
+      toast.error(
+        code === "TRANSLATE_RATE_LIMIT"
+          ? t("feed.translateRateLimit")
+          : code === "TRANSLATE_NO_CREDITS"
+            ? t("feed.translateCredits")
+            : t("feed.translateUnavailable"),
+      );
     } finally {
       setTranslating(false);
     }
@@ -219,7 +252,10 @@ export function PostCard({
       .in("id", ids);
     const trustScores = await fetchTrustScores(ids);
     const map = new Map(
-      (profiles ?? []).map((p) => [p.id, { ...(p as FeedProfile), trust_score: trustScores.get(p.id) ?? 0 }]),
+      (profiles ?? []).map((p) => [
+        p.id,
+        { ...(p as FeedProfile), trust_score: trustScores.get(p.id) ?? 0 },
+      ]),
     );
     setComments(data.map((c) => ({ ...c, profile: map.get(c.user_id) })));
   }
@@ -268,19 +304,31 @@ export function PostCard({
       }
       const { error } = await supabase
         .from("comments")
-        .insert({ post_id: post.id, user_id: me, content: text.trim(), parent_id: replyTo, image_path });
+        .insert({
+          post_id: post.id,
+          user_id: me,
+          content: text.trim(),
+          parent_id: replyTo,
+          image_path,
+        });
       if (error) throw new Error(error.message);
       setText("");
       setReplyTo(null);
       clearCommentFile();
       loadComments();
     } catch (e: any) {
-      toast.error(e?.message ?? "—");
+      const code = e instanceof Error ? e.message : "TRANSLATE_FAILED";
+      toast.error(
+        code === "TRANSLATE_RATE_LIMIT"
+          ? t("feed.translateRateLimit")
+          : code === "TRANSLATE_NO_CREDITS"
+            ? t("feed.translateCredits")
+            : t("feed.translateUnavailable"),
+      );
     } finally {
       setSending(false);
     }
   }
-
 
   async function deleteComment(id: string) {
     if (!confirm(t("feed.deleteCommentConfirm"))) return;
@@ -368,7 +416,9 @@ export function PostCard({
 
   const [shareOpen, setShareOpen] = useState(false);
   const [shareToOpen, setShareToOpen] = useState(false);
-  const [shareFriends, setShareFriends] = useState<Array<{ id: string; nickname: string; fixed_id: string; avatar_url: string | null }>>([]);
+  const [shareFriends, setShareFriends] = useState<
+    Array<{ id: string; nickname: string; fixed_id: string; avatar_url: string | null }>
+  >([]);
   async function copyLink() {
     const url = `${window.location.origin}/post/${post.id}`;
     try {
@@ -440,7 +490,9 @@ export function PostCard({
     const next = !bookmarked;
     setBookmarked(next);
     if (next) {
-      const { error } = await supabase.from("post_bookmarks").insert({ user_id: me, post_id: post.id });
+      const { error } = await supabase
+        .from("post_bookmarks")
+        .insert({ user_id: me, post_id: post.id });
       if (error && !error.message.includes("duplicate")) {
         setBookmarked(false);
         toast.error(error.message);
@@ -487,7 +539,11 @@ export function PostCard({
       {post.repostedBy && (
         <div className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
           <Repeat2 className="h-3 w-3" /> {t("feed.repostedBy")}{" "}
-          <Link to="/u/$fixedId" params={{ fixedId: post.repostedBy.fixed_id }} className="hover:underline">
+          <Link
+            to="/u/$fixedId"
+            params={{ fixedId: post.repostedBy.fixed_id }}
+            className="hover:underline"
+          >
             @{post.repostedBy.fixed_id}
           </Link>
         </div>
@@ -568,10 +624,16 @@ export function PostCard({
                 className="w-full resize-none rounded-xl border border-border bg-input px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <div className="flex justify-end gap-2">
-                <button onClick={() => setEditing(false)} className="rounded-full bg-secondary px-3 py-1.5 text-sm">
+                <button
+                  onClick={() => setEditing(false)}
+                  className="rounded-full bg-secondary px-3 py-1.5 text-sm"
+                >
                   <X className="inline h-3.5 w-3.5" /> {t("common.cancel")}
                 </button>
-                <button onClick={saveEdit} className="rounded-full bg-primary px-3 py-1.5 text-sm font-medium text-[#1a1a1a]">
+                <button
+                  onClick={saveEdit}
+                  className="rounded-full bg-primary px-3 py-1.5 text-sm font-medium text-[#1a1a1a]"
+                >
                   {t("settings.save")}
                 </button>
               </div>
@@ -583,7 +645,11 @@ export function PostCard({
           )}
           <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             <Link to="/post/$id" params={{ id: post.id }} className="hover:text-primary">
-              {new Date(post.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {new Date(post.created_at).toLocaleDateString()}
+              {new Date(post.created_at).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}{" "}
+              · {new Date(post.created_at).toLocaleDateString()}
             </Link>
             <span>·</span>
             <button
@@ -595,14 +661,16 @@ export function PostCard({
               {translating ? "…" : translated ? t("feed.showOriginal") : t("feed.translate")}
             </button>
           </div>
-          {post.image_path && (
+          {post.media.length > 0 ? (
+            <PostMedia media={post.media} />
+          ) : post.image_path ? (
             <button type="button" onClick={openLightbox} className="mt-3 block w-full">
               <SignedImage
                 path={post.image_path}
                 className="rounded-xl max-h-96 w-full object-cover border border-border cursor-zoom-in"
               />
             </button>
-          )}
+          ) : null}
           {lightbox && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}
 
           <div className="flex items-center gap-5 mt-3 text-sm text-muted-foreground">
@@ -685,7 +753,9 @@ export function PostCard({
                           <Avatar url={f.avatar_url} name={f.nickname} size={36} />
                           <div className="flex-1 min-w-0">
                             <div className="truncate font-medium">{f.nickname}</div>
-                            <div className="truncate text-xs text-muted-foreground">@{f.fixed_id}</div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              @{f.fixed_id}
+                            </div>
                           </div>
                         </button>
                       </li>
@@ -765,7 +835,6 @@ export function PostCard({
                   <Send className="h-4 w-4" />
                 </button>
               </div>
-
             </div>
           )}
         </div>
@@ -800,6 +869,7 @@ function CommentBody({
     try {
       const target = (locale as string)?.split("-")[0] ?? "en";
       const r = await doTranslate({ data: { text: comment.content, targetLang: target } });
+      if (!r.text) throw new Error(r.error ?? "TRANSLATE_FAILED");
       setTranslated(r.text);
     } catch (e: any) {
       toast.error(e?.message ?? "—");
@@ -914,7 +984,6 @@ function CommentItem({
   );
 }
 
-
 export async function loadFeed(userId: string, postIds?: string[]): Promise<FeedPost[]> {
   let q = supabase
     .from("posts")
@@ -932,24 +1001,38 @@ export async function loadFeed(userId: string, postIds?: string[]): Promise<Feed
 }
 
 export async function hydratePosts(
-  posts: Array<Pick<FeedPost, "id" | "user_id" | "content" | "created_at" | "image_path" | "hashtags"> & { pinned_at?: string | null }>,
+  posts: Array<
+    Pick<FeedPost, "id" | "user_id" | "content" | "created_at" | "image_path" | "hashtags"> & {
+      pinned_at?: string | null;
+    }
+  >,
   userId: string,
 ): Promise<FeedPost[]> {
   const userIds = [...new Set(posts.map((p) => p.user_id))];
   const postIds = posts.map((p) => p.id);
-  const [profilesRes, reactionsRes, commentsRes, repostsRes, trustScores] = await Promise.all([
-    supabase.from("profiles").select("id, fixed_id, nickname, avatar_url").in("id", userIds),
-    supabase.from("post_reactions").select("post_id, user_id, reaction").in("post_id", postIds),
-    supabase.from("comments").select("post_id").in("post_id", postIds),
-    supabase.from("post_reposts").select("post_id, user_id").in("post_id", postIds),
-    fetchTrustScores(userIds),
-  ]);
+  const [profilesRes, reactionsRes, commentsRes, repostsRes, mediaRes, trustScores] =
+    await Promise.all([
+      supabase.from("profiles").select("id, fixed_id, nickname, avatar_url").in("id", userIds),
+      supabase.from("post_reactions").select("post_id, user_id, reaction").in("post_id", postIds),
+      supabase.from("comments").select("post_id").in("post_id", postIds),
+      supabase.from("post_reposts").select("post_id, user_id").in("post_id", postIds),
+      supabase
+        .from("post_media")
+        .select("id, post_id, position, path, kind, width, height, duration_ms")
+        .in("post_id", postIds)
+        .order("position"),
+      fetchTrustScores(userIds),
+    ]);
   const profileMap = new Map(
-    (profilesRes.data ?? []).map((p) => [p.id, { ...(p as FeedProfile), trust_score: trustScores.get(p.id) ?? 0 }]),
+    (profilesRes.data ?? []).map((p) => [
+      p.id,
+      { ...(p as FeedProfile), trust_score: trustScores.get(p.id) ?? 0 },
+    ]),
   );
   const reactions = reactionsRes.data ?? [];
   const comments = commentsRes.data ?? [];
   const reposts = repostsRes.data ?? [];
+  const allMedia = mediaRes.data ?? [];
   return posts.map((p) => {
     const r = reactions.filter((x) => x.post_id === p.id);
     const rp = reposts.filter((x) => x.post_id === p.id);
@@ -962,6 +1045,9 @@ export async function hydratePosts(
       commentCount: comments.filter((c) => c.post_id === p.id).length,
       repostCount: rp.length,
       myRepost: rp.some((x) => x.user_id === userId),
+      media: allMedia
+        .filter((item) => item.post_id === p.id)
+        .map(({ post_id: _postId, ...item }) => item as PostMediaItem),
     };
   });
 }
