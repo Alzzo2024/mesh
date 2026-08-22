@@ -30,7 +30,17 @@ function VideoItem({ src, className }: { src: string; className: string }) {
     return () => observer.disconnect();
   }, []);
 
-  return <video ref={ref} src={src} className={className} controls muted playsInline preload="metadata" />;
+  return (
+    <video
+      ref={ref}
+      src={src}
+      className={className}
+      controls
+      muted
+      playsInline
+      preload="metadata"
+    />
+  );
 }
 
 export function PostMedia({ media }: { media: PostMediaItem[] }) {
@@ -42,11 +52,17 @@ export function PostMedia({ media }: { media: PostMediaItem[] }) {
 
   useEffect(() => {
     let alive = true;
-    void Promise.all(sorted.map(async (item) => [item.path, await resolveSignedUrl(item.path)] as const)).then((pairs) => {
+    void Promise.all(
+      sorted.map(async (item) => [item.path, await resolveSignedUrl(item.path)] as const),
+    ).then((pairs) => {
       if (!alive) return;
-      setUrls(Object.fromEntries(pairs.filter((pair): pair is [string, string] => Boolean(pair[1]))));
+      setUrls(
+        Object.fromEntries(pairs.filter((pair): pair is [string, string] => Boolean(pair[1]))),
+      );
     });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [media]);
 
   if (sorted.length === 0) return null;
@@ -60,7 +76,9 @@ export function PostMedia({ media }: { media: PostMediaItem[] }) {
   return (
     <div
       className="relative mt-3 overflow-hidden rounded-lg border border-border bg-secondary"
-      onTouchStart={(event) => { startX.current = event.touches[0]?.clientX ?? null; }}
+      onTouchStart={(event) => {
+        startX.current = event.touches[0]?.clientX ?? null;
+      }}
       onTouchEnd={(event) => {
         const start = startX.current;
         const end = event.changedTouches[0]?.clientX;
@@ -79,26 +97,54 @@ export function PostMedia({ media }: { media: PostMediaItem[] }) {
           return item.kind === "video" ? (
             <VideoItem key={item.path} src={src} className={className} />
           ) : (
-            <button key={item.path} type="button" onClick={() => setLightbox(src)} className={tall ? "row-span-2" : ""}>
-              <img src={src} alt="" loading="lazy" decoding="async" className={`${className} cursor-zoom-in`} />
+            <button
+              key={item.path}
+              type="button"
+              onClick={() => setLightbox(src)}
+              className={tall ? "row-span-2" : ""}
+            >
+              <img
+                src={src}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className={`${className} cursor-zoom-in`}
+              />
             </button>
           );
         })}
       </div>
       {sorted.length > 1 && (
-        <span className="pointer-events-none absolute right-2 top-2 rounded bg-background/80 p-1.5 text-foreground" aria-label={`${sorted.length} media`}>
+        <span
+          className="pointer-events-none absolute right-2 top-2 rounded bg-background/80 p-1.5 text-foreground"
+          aria-label={`${sorted.length} media`}
+        >
           <Images className="h-4 w-4" />
         </span>
       )}
       {pages.length > 1 && (
         <>
-          <button type="button" onClick={() => move(-1)} disabled={page === 0} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 p-2 disabled:opacity-30" aria-label="Anterior">
+          <button
+            type="button"
+            onClick={() => move(-1)}
+            disabled={page === 0}
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 p-2 disabled:opacity-30"
+            aria-label="Anterior"
+          >
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <button type="button" onClick={() => move(1)} disabled={page === pages.length - 1} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 p-2 disabled:opacity-30" aria-label="Seguinte">
+          <button
+            type="button"
+            onClick={() => move(1)}
+            disabled={page === pages.length - 1}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-background/80 p-2 disabled:opacity-30"
+            aria-label="Seguinte"
+          >
             <ChevronRight className="h-5 w-5" />
           </button>
-          <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-background/80 px-2 py-1 text-xs">{page + 1}/{pages.length}</span>
+          <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-background/80 px-2 py-1 text-xs">
+            {page + 1}/{pages.length}
+          </span>
         </>
       )}
       {lightbox && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}

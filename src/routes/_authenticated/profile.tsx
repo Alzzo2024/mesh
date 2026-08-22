@@ -53,13 +53,25 @@ function ProfilePage() {
         .select("id, content, created_at, post_id")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
-      supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", user.id),
-      supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", user.id),
-      supabase.from("post_reposts").select("post_id, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+      supabase
+        .from("follows")
+        .select("*", { count: "exact", head: true })
+        .eq("following_id", user.id),
+      supabase
+        .from("follows")
+        .select("*", { count: "exact", head: true })
+        .eq("follower_id", user.id),
+      supabase
+        .from("post_reposts")
+        .select("post_id, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false }),
     ]);
 
     // Hydrate own posts
-    let ownHydrated = ownPostsRes.data?.length ? await hydratePosts(ownPostsRes.data as any, user.id) : [];
+    let ownHydrated = ownPostsRes.data?.length
+      ? await hydratePosts(ownPostsRes.data as any, user.id)
+      : [];
 
     // Hydrate reposted posts (fetched separately)
     const repostIds = (repostsRes.data ?? []).map((r) => r.post_id);
@@ -127,8 +139,10 @@ function ProfilePage() {
 
   if (path !== "/profile") return <Outlet />;
 
-  if (!loaded) return <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p>;
-  if (!profile) return <p className="p-8 text-center text-muted-foreground">{t("error.generic")}</p>;
+  if (!loaded)
+    return <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p>;
+  if (!profile)
+    return <p className="p-8 text-center text-muted-foreground">{t("error.generic")}</p>;
 
   const galleryImages = posts.filter((p) => (p.media.length > 0 || p.image_path) && !p.repostedBy);
 
@@ -159,7 +173,12 @@ function ProfilePage() {
       </div>
 
       <div className="px-4 -mt-10 relative">
-        <Avatar url={profile.avatar_url} name={profile.nickname} size={80} className="ring-4 ring-background" />
+        <Avatar
+          url={profile.avatar_url}
+          name={profile.nickname}
+          size={80}
+          className="ring-4 ring-background"
+        />
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-bold">{profile.nickname}</h1>
           <TrustBadge targetUserId={profile.id} interactive={false} />
@@ -205,7 +224,16 @@ function ProfilePage() {
       </div>
 
       {tab === "posts" && (
-        <ul>{posts.map((p) => <PostCard key={`${p.id}-${p.repostedBy ? "r" : "o"}`} post={p} me={me} onDeleted={load} />)}</ul>
+        <ul>
+          {posts.map((p) => (
+            <PostCard
+              key={`${p.id}-${p.repostedBy ? "r" : "o"}`}
+              post={p}
+              me={me}
+              onDeleted={load}
+            />
+          ))}
+        </ul>
       )}
 
       {tab === "gallery" && (
@@ -226,9 +254,16 @@ function ProfilePage() {
               }}
               className="relative aspect-square overflow-hidden bg-secondary"
             >
-              <SignedImage path={p.media[0]?.path ?? p.image_path} className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform" />
-              {p.media[0]?.kind === "video" && <Play className="absolute left-2 top-2 h-5 w-5 fill-current drop-shadow" />}
-              {p.media.length > 1 && <Images className="absolute right-2 top-2 h-5 w-5 drop-shadow" />}
+              <SignedImage
+                path={p.media[0]?.path ?? p.image_path}
+                className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform"
+              />
+              {p.media[0]?.kind === "video" && (
+                <Play className="absolute left-2 top-2 h-5 w-5 fill-current drop-shadow" />
+              )}
+              {p.media.length > 1 && (
+                <Images className="absolute right-2 top-2 h-5 w-5 drop-shadow" />
+              )}
             </button>
           ))}
         </div>
@@ -247,7 +282,10 @@ function ProfilePage() {
           >
             <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
               <h2 className="font-semibold">{t("feed.savedPosts")}</h2>
-              <button onClick={() => setSavedOpen(false)} className="rounded-full p-2 hover:bg-secondary">
+              <button
+                onClick={() => setSavedOpen(false)}
+                className="rounded-full p-2 hover:bg-secondary"
+              >
                 <X className="h-4 w-4" />
               </button>
             </header>
@@ -268,10 +306,18 @@ function ProfilePage() {
         <ul>
           {comments.map((item) => (
             <li key={item.id} className="border-b border-border">
-              <Link to="/post/$id" params={{ id: item.post_id }} className="block px-4 py-3 hover:bg-secondary/40">
+              <Link
+                to="/post/$id"
+                params={{ id: item.post_id }}
+                className="block px-4 py-3 hover:bg-secondary/40"
+              >
                 <p className="text-sm whitespace-pre-wrap">{item.content}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {new Date(item.created_at).toLocaleDateString()}
+                  {new Date(item.created_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}{" "}
+                  · {new Date(item.created_at).toLocaleDateString()}
                 </p>
               </Link>
             </li>

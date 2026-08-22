@@ -4,10 +4,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const translateText = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({
-    text: z.string().trim().min(1).max(2000),
-    targetLang: z.string().trim().min(2).max(10),
-  }).parse(input))
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        text: z.string().trim().min(1).max(2000),
+        targetLang: z.string().trim().min(2).max(10),
+      })
+      .parse(input),
+  )
   .handler(async ({ data }) => {
     const key = process.env["LOVABLE_API_KEY"];
     if (!key) return { text: null, error: "TRANSLATE_UNAVAILABLE" };

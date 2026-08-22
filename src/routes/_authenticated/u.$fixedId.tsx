@@ -58,7 +58,12 @@ function UserProfilePage() {
         .limit(50),
       supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", p.id),
       supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", p.id),
-      supabase.from("post_reposts").select("post_id, created_at").eq("user_id", p.id).order("created_at", { ascending: false }).limit(50),
+      supabase
+        .from("post_reposts")
+        .select("post_id, created_at")
+        .eq("user_id", p.id)
+        .order("created_at", { ascending: false })
+        .limit(50),
     ]);
     setCounts({ followers: fol.count ?? 0, following: fwg.count ?? 0 });
 
@@ -109,7 +114,8 @@ function UserProfilePage() {
   }
 
   if (path !== `/u/${fixedId}`) return <Outlet />;
-  if (!profile) return <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p>;
+  if (!profile)
+    return <p className="p-8 text-center text-muted-foreground">{t("common.loading")}</p>;
 
   const galleryImages = posts.filter((p) => (p.media.length > 0 || p.image_path) && !p.repostedBy);
 
@@ -125,7 +131,12 @@ function UserProfilePage() {
       </div>
 
       <div className="px-4 -mt-10 relative">
-        <Avatar url={profile.avatar_url} name={profile.nickname} size={80} className="ring-4 ring-background" />
+        <Avatar
+          url={profile.avatar_url}
+          name={profile.nickname}
+          size={80}
+          className="ring-4 ring-background"
+        />
         <div className="flex items-center justify-between mt-3 gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -159,11 +170,19 @@ function UserProfilePage() {
           </a>
         )}
         <div className="flex gap-4 mt-3 text-sm">
-          <Link to="/u/$fixedId/followers" params={{ fixedId: profile.fixed_id }} className="hover:underline">
+          <Link
+            to="/u/$fixedId/followers"
+            params={{ fixedId: profile.fixed_id }}
+            className="hover:underline"
+          >
             <strong>{counts.followers}</strong>{" "}
             <span className="text-muted-foreground">{t("follow.followers")}</span>
           </Link>
-          <Link to="/u/$fixedId/following" params={{ fixedId: profile.fixed_id }} className="hover:underline">
+          <Link
+            to="/u/$fixedId/following"
+            params={{ fixedId: profile.fixed_id }}
+            className="hover:underline"
+          >
             <strong>{counts.following}</strong>{" "}
             <span className="text-muted-foreground">{t("follow.following")}</span>
           </Link>
@@ -187,7 +206,12 @@ function UserProfilePage() {
       {tab === "posts" && (
         <ul className="mt-0">
           {posts.map((p) => (
-            <PostCard key={`${p.id}-${p.repostedBy ? "r" : "o"}`} post={p} me={me} onDeleted={load} />
+            <PostCard
+              key={`${p.id}-${p.repostedBy ? "r" : "o"}`}
+              post={p}
+              me={me}
+              onDeleted={load}
+            />
           ))}
         </ul>
       )}
@@ -210,9 +234,16 @@ function UserProfilePage() {
               }}
               className="relative aspect-square overflow-hidden bg-secondary"
             >
-              <SignedImage path={p.media[0]?.path ?? p.image_path} className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform" />
-              {p.media[0]?.kind === "video" && <Play className="absolute left-2 top-2 h-5 w-5 fill-current drop-shadow" />}
-              {p.media.length > 1 && <Images className="absolute right-2 top-2 h-5 w-5 drop-shadow" />}
+              <SignedImage
+                path={p.media[0]?.path ?? p.image_path}
+                className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform"
+              />
+              {p.media[0]?.kind === "video" && (
+                <Play className="absolute left-2 top-2 h-5 w-5 fill-current drop-shadow" />
+              )}
+              {p.media.length > 1 && (
+                <Images className="absolute right-2 top-2 h-5 w-5 drop-shadow" />
+              )}
             </button>
           ))}
         </div>
